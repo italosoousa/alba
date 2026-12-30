@@ -1,0 +1,139 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import { criarApartamento, type Apartamento } from '@/cena/apartamento'
+import { criarPredio, type Predio } from '@/cena/predio'
+import type { Unidade } from '@/lib/empreendimento'
+
+/** Tempo, em ms, em que o zoom do prédio roda sozinho antes de a vista de dentro começar a aparecer. O CSS usa o mesmo valor. */
+const ESPERA = 550
+
+const menosMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * A maquete digital. Por fora, o prédio com o apartamento escolhido aceso; ao clicar nele,
+ * a câmera avança até a fachada e, sem parar, a vista de dentro assume o movimento e sobe
+ * até mostrar a planta mobiliada. As cenas 3D moram em cena/; aqui elas só são ligadas à página.
+ *
+ * `entrada` é 0 enquanto a pessoa está fora; cada entrada num apartamento recebe um número novo.
+ */
+export function Maquete({
+  hora,
+  unidade,
+  entrada,
+  mobilia,
+  aoEntrar,
+  aoSair,
+}: {
+  hora: number
+  unidade: Unidade
+  entrada: number
+  /** Quanto da mobília aparece, de 0 a 100. */
+  mobilia: number
+  aoEntrar(): void
+  aoSair(): void
+}) {
+  const telaDoPredio = useRef<HTMLCanvasElement>(null)
+  const telaDoInterior = useRef<HTMLCanvasElement>(null)
+  const predio = useRef<Predio | null>(null)
+  const interior = useRef<Apartamento | null>(null)
+  const entrar = useRef(aoEntrar)
+  const mobiliaAtual = useRef(mobilia)
+  const dentro = entrada > 0
+  const { andar, face, lado, tipo } = unidade
+
+  useEffect(() => {
+    entrar.current = aoEntrar
+    mobiliaAtual.current = mobilia
+  })
+
+  useEffect(() => {
+    if (!telaDoPredio.current) return
+    const criado = criarPredio(telaDoPredio.current, menosMovimento(), () => entrar.current())
+    predio.current = criado
+    return () => {
+      criado.destruir()
+      predio.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    predio.current?.definirHora(hora)
+    interior.current?.definirHora(hora, face)
+  }, [hora, face])
+
+  useEffect(() => {
+    predio.current?.destacar({ andar, face, lado })
+  }, [andar, face, lado])
+
+  // A cena de dentro é montada antes de o zoom começar, para o custo de criá-la não cair no meio do movimento
+  useEffect(() => {
+    if (!entrada || !telaDoInterior.current) return
+    const parado = menosMovimento()
+    const criado = criarApartamento(telaDoInterior.current, tipo, {
+      menosMovimento: parado,
+      espera: parado ? 0 : ESPERA,
+      mobilia: mobiliaAtual.current / 100,
+    })
+    criado.definirHora(hora, face)
+    interior.current = criado
+    return () => {
+      criado.destruir()
+      interior.current = null
+    }
+    // A hora e a face são acompanhadas pelo efeito acima
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entrada, tipo])
+
+  useEffect(() => {
+    if (entrada) predio.current?.aproximar()
+    else predio.current?.afastar()
+  }, [entrada])
+
+  useEffect(() => {
+    interior.current?.definirMobilia(mobilia / 100)
+  }, [mobilia])
+
+  return (
+    <div className={`maquete${dentro ? ' maquete-dentro' : ''}`}>
+      <canvas
+        ref={telaDoPredio}
+        className="maquete-canvas"
+        role="img"
+        aria-label={`Maquete digital do prédio, com o apartamento ${unidade.numero}, no ${andar}º andar, em destaque`}
+        aria-hidden={dentro}
+      />
+      {!entrada && (
+        <button type="button" className="maquete-entrar" onClick={aoEntrar}>
+          <i aria-hidden="true" />
+          <span>
+            Clique no apartamento aceso para <strong>ver o {unidade.numero} por dentro</strong>
+          </span>
+        </button>
+      )}
+      {dentro && (
+        <div className="maquete-interior">
+          <canvas
+            ref={telaDoInterior}
+            className="maquete-canvas"
+            role="img"
+            aria-label={`Modelo 3D do apartamento ${unidade.numero} mobiliado: ${tipo.resumo}`}
+          />
+          <button type="button" className="maquete-voltar" onClick={aoSair}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M10 3 5 8l5 5" />
+            </svg>
+            Voltar ao prédio
+          </button>
+          <p className="maquete-legenda">
+            <strong>Apartamento {unidade.numero}</strong>
+            <span>
+              {tipo.nome}, {tipo.area} m²
+            </span>
+          </p>
+          <p className="maquete-gire">Arraste para girar</p>
+        </div>
+      )}
+    </div>
+  )
+}
