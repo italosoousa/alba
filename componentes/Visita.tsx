@@ -34,7 +34,7 @@ export function Visita() {
       </p>
       <div className="campo">
         <label htmlFor="nome">Seu nome (opcional)</label>
-        <input id="nome" type="text" autoComplete="given-name" value={nome} onChange={(evento) => setNome(evento.target.value)} />
+        <input id="nome" type="text" autoComplete="name" maxLength={60} enterKeyHint="done" value={nome} onChange={(evento) => setNome(evento.target.value)} />
       </div>
       <fieldset className="filtro">
         <legend>Quando fica melhor</legend>

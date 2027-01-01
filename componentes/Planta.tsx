@@ -18,7 +18,10 @@ export function Planta({ tipo }: { tipo: Tipo }) {
         viewBox={`${-margem} ${-margem} ${tipo.largura + margem * 2} ${tipo.altura + margem * 2}`}
         role="group"
         aria-label={`Planta do apartamento de ${tipo.nome}, ${tipo.area} metros quadrados`}
-        onPointerLeave={() => setAtivo(null)}
+        onPointerLeave={(evento) => {
+          // No toque o dedo "sai" assim que levanta: a área continua na tela até outro cômodo ser tocado
+          if (evento.pointerType === 'mouse') setAtivo(null)
+        }}
       >
         {tipo.comodos.map((item) => {
           // Cômodo estreito recebe o nome em pé; "Banho da suíte" vira "Banho" no desenho
@@ -56,7 +59,7 @@ export function Planta({ tipo }: { tipo: Tipo }) {
             <strong>{comodo.nome}</strong> {numero(comodo.l * comodo.a, 1)} m² ({numero(comodo.l, 2)} × {numero(comodo.a, 2)} m)
           </>
         ) : (
-          'Toque em um cômodo para ver a área'
+          'Passe o mouse ou toque em um cômodo para ver a área'
         )}
       </figcaption>
     </figure>

@@ -99,7 +99,7 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
   renderizador.toneMapping = THREE.ACESFilmicToneMapping
   renderizador.toneMappingExposure = 0.9
   renderizador.shadowMap.enabled = true
-  renderizador.shadowMap.type = THREE.PCFSoftShadowMap
+  renderizador.shadowMap.type = THREE.PCFShadowMap
 
   const cena = new THREE.Scene()
   const pmrem = new THREE.PMREMGenerator(renderizador)
@@ -814,6 +814,8 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
     for (const textura of [tacos, deque, porcelanato, listras]) textura.dispose()
     cena.environment?.dispose()
     renderizador.dispose()
+    // Cada entrada cria um canvas novo: o contexto é devolvido na hora, para o navegador não derrubar o da maquete
+    renderizador.forceContextLoss()
     delete canvas.dataset.pronta
   }
 

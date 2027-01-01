@@ -22,34 +22,49 @@ export function Maquete({
   unidade,
   entrada,
   mobilia,
+  sem3d,
   aoEntrar,
   aoSair,
+  aoFalhar,
 }: {
   hora: number
   unidade: Unidade
   entrada: number
   /** Quanto da mobília aparece, de 0 a 100. */
   mobilia: number
+  /** O navegador não conseguiu abrir a cena 3D: a moldura mostra um aviso no lugar. */
+  sem3d: boolean
   aoEntrar(): void
   aoSair(): void
+  /** Chamado quando a cena 3D não abre (navegador sem WebGL, por exemplo). */
+  aoFalhar(): void
 }) {
   const telaDoPredio = useRef<HTMLCanvasElement>(null)
   const telaDoInterior = useRef<HTMLCanvasElement>(null)
   const predio = useRef<Predio | null>(null)
   const interior = useRef<Apartamento | null>(null)
   const entrar = useRef(aoEntrar)
+  const falhar = useRef(aoFalhar)
   const mobiliaAtual = useRef(mobilia)
   const dentro = entrada > 0
   const { andar, face, lado, tipo } = unidade
 
   useEffect(() => {
     entrar.current = aoEntrar
+    falhar.current = aoFalhar
     mobiliaAtual.current = mobilia
   })
 
   useEffect(() => {
     if (!telaDoPredio.current) return
-    const criado = criarPredio(telaDoPredio.current, menosMovimento(), () => entrar.current())
+    let criado: Predio
+    try {
+      criado = criarPredio(telaDoPredio.current, menosMovimento(), () => entrar.current())
+    } catch {
+      // Sem WebGL a página segue inteira: só a maquete dá lugar a um aviso
+      falhar.current()
+      return
+    }
     predio.current = criado
     return () => {
       criado.destruir()
@@ -70,11 +85,17 @@ export function Maquete({
   useEffect(() => {
     if (!entrada || !telaDoInterior.current) return
     const parado = menosMovimento()
-    const criado = criarApartamento(telaDoInterior.current, tipo, {
-      menosMovimento: parado,
-      espera: parado ? 0 : ESPERA,
-      mobilia: mobiliaAtual.current / 100,
-    })
+    let criado: Apartamento
+    try {
+      criado = criarApartamento(telaDoInterior.current, tipo, {
+        menosMovimento: parado,
+        espera: parado ? 0 : ESPERA,
+        mobilia: mobiliaAtual.current / 100,
+      })
+    } catch {
+      falhar.current()
+      return
+    }
     criado.definirHora(hora, face)
     interior.current = criado
     return () => {
@@ -101,9 +122,15 @@ export function Maquete({
         className="maquete-canvas"
         role="img"
         aria-label={`Maquete digital do prédio, com o apartamento ${unidade.numero}, no ${andar}º andar, em destaque`}
-        aria-hidden={dentro}
+        aria-hidden={dentro || sem3d}
       />
-      {!entrada && (
+      {sem3d && (
+        <p className="maquete-aviso" role="status">
+          <strong>A maquete 3D não abriu neste navegador.</strong> A escolha pelos andares, a planta e a simulação funcionam
+          normalmente.
+        </p>
+      )}
+      {!entrada && !sem3d && (
         <button type="button" className="maquete-entrar" onClick={aoEntrar}>
           <i aria-hidden="true" />
           <span>

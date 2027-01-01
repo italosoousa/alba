@@ -32,7 +32,7 @@ export function Bairro() {
                 <span>{lugar.tipo}</span>
               </p>
               <p className="trajeto-tempo">
-                {tempo >= 60 ? `${Math.floor(tempo / 60)} h ${tempo % 60} min` : `${tempo} min`}
+                {tempo < 60 ? `${tempo} min` : tempo % 60 ? `${Math.floor(tempo / 60)} h ${tempo % 60} min` : `${tempo / 60} h`}
               </p>
               <i style={{ '--parte': tempo / maior } as React.CSSProperties} />
             </li>

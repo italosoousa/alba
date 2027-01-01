@@ -125,7 +125,7 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
   renderizador.toneMapping = THREE.ACESFilmicToneMapping
   renderizador.toneMappingExposure = 1.08
   renderizador.shadowMap.enabled = true
-  renderizador.shadowMap.type = THREE.PCFSoftShadowMap
+  renderizador.shadowMap.type = THREE.PCFShadowMap
 
   const cena = new THREE.Scene()
   cena.environment = ambienteDeCeu(renderizador)
@@ -433,8 +433,12 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
   let giroDe = 0
   let giroPara = 0
   let giroDoDestaque = 0
+  /** Giro da vista do prédio que mostra a face do destaque; fica guardado se a troca acontece com a câmera perto. */
+  let giroDaVista: number | null = null
   let aoChegar: (() => void) | null = null
   const centro = new THREE.Vector3()
+  /** Fachada para onde a câmera foi: não muda se o destaque trocar no meio do caminho. */
+  const fachada = new THREE.Vector3()
   const perto = new THREE.Spherical()
 
   function irPara(destino: number) {
@@ -447,9 +451,13 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
 
   function aproximar(): Promise<void> {
     giroAlvo = null
-    giroDe = controles.getAzimuthalAngle()
-    giroPara = giroDe + Math.atan2(Math.sin(giroDoDestaque - giroDe), Math.cos(giroDoDestaque - giroDe))
-    esferica.phi = controles.getPolarAngle()
+    // Uma entrada que emenda na volta continua no mesmo caminho, sem salto: as fachadas são iguais
+    if (zoom === 0) {
+      giroDe = controles.getAzimuthalAngle()
+      esferica.phi = controles.getPolarAngle()
+      fachada.copy(marca.position)
+      giroPara = giroDe + Math.atan2(Math.sin(giroDoDestaque - giroDe), Math.cos(giroDoDestaque - giroDe))
+    }
     return new Promise((cumprir) => {
       aoChegar = cumprir
       irPara(1)
@@ -488,11 +496,20 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
         zoom = zoomAlvo
         aoChegar?.()
         aoChegar = null
+        if (zoom === 0) {
+          // De volta à vista do prédio: a câmera pousa no ponto de partida, o arraste volta a valer
+          // e, se o apartamento mudou lá dentro, a maquete gira para a face do novo
+          esferica.theta = giroDe
+          posicionarCamera()
+          controles.enabled = true
+          giroAlvo = giroDaVista
+          giroDaVista = null
+        }
       }
     }
     if (zoom > 0 || zoomAlvo > 0) {
       // A câmera desce da vista do prédio até ficar de frente para a fachada do apartamento
-      centro.copy(alvo).lerp(marca.position, zoom)
+      centro.copy(alvo).lerp(fachada, zoom)
       perto.set(
         THREE.MathUtils.lerp(esferica.radius, 8, zoom),
         THREE.MathUtils.lerp(esferica.phi, 1.52, zoom),
@@ -500,7 +517,6 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
       )
       camera.position.setFromSpherical(perto).add(centro)
       camera.lookAt(centro)
-      if (zoom === 0) controles.enabled = true
     } else if (giroAlvo !== null && !arrastando) {
       const atual = controles.getAzimuthalAngle()
       // Vai pelo caminho mais curto em volta do prédio
@@ -515,6 +531,11 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
       posicionarCamera()
     }
     if (zoom === 0 && zoomAlvo === 0) controles.update()
+    // Com a câmera parada na fachada, a vista de dentro cobre a maquete: não há o que redesenhar
+    if (zoom === 1 && zoomAlvo === 1 && canvas.dataset.pronta) {
+      quadro = requestAnimationFrame(desenhar)
+      return
+    }
     // O volume pulsa de leve, para chamar o clique
     const pulso = menosMovimento ? 0.3 : 0.3 + 0.13 * Math.sin(performance.now() / 380)
     materialDoVolume.opacity += (opacidadeAlvo * pulso - materialDoVolume.opacity) * 0.15
@@ -553,7 +574,9 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
     marca.position.set(x, TERREO + (destaque.andar - 1) * PE_DIREITO + PE_DIREITO / 2 - 0.1, naFrente ? 3.95 : -3.95)
     opacidadeAlvo = 1
     giroDoDestaque = (naFrente ? 0 : Math.PI) + (paraADireita ? 0.3 : -0.3)
-    giroAlvo = zoomAlvo ? null : (naFrente ? 0 : Math.PI) + (paraADireita ? 0.5 : -0.5)
+    const vista = (naFrente ? 0 : Math.PI) + (paraADireita ? 0.5 : -0.5)
+    if (zoom || zoomAlvo) giroDaVista = vista
+    else giroAlvo = vista
   }
 
   function destruir() {

@@ -75,19 +75,34 @@ export function Escolha() {
   const entradas = useRef(0)
   const entrar = () => setEntrada(++entradas.current)
   const [mobilia, setMobilia] = useState(100)
+  // Navegador sem WebGL: a maquete vira um aviso e os botões de 3D somem
+  const [sem3d, setSem3d] = useState(false)
+  const aoFalhar = () => {
+    setSem3d(true)
+    setEntrada(0)
+  }
   const raiz = useRef<HTMLDivElement>(null)
+  // Quando a pessoa mexe na hora ou escolhe um apartamento, o amanhecer automático não passa por cima
+  const mexeuNaHora = useRef(false)
+  const mudarHora = (nova: number) => {
+    mexeuNaHora.current = true
+    setHora(nova)
+  }
 
   // Na primeira vez que a maquete aparece, o dia amanhece: o sol sobe das 6h às 9h
   useEffect(() => {
-    const alvo = raiz.current
+    // Observa a maquete, e não a seção inteira: no celular a seção é mais alta que a tela
+    const alvo = raiz.current?.querySelector('.maquete')
     if (!alvo || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let quadro = 0
     const observador = new IntersectionObserver(
       ([entrada]) => {
         if (!entrada.isIntersecting) return
         observador.disconnect()
+        if (mexeuNaHora.current) return
         const inicio = performance.now()
         const passo = (agora: number) => {
+          if (mexeuNaHora.current) return
           const t = Math.min(1, (agora - inicio) / 2200)
           const suave = 1 - Math.pow(1 - t, 3)
           setHora(Math.round((6 + 3 * suave) * 2) / 2)
@@ -115,7 +130,7 @@ export function Escolha() {
     setEntrada(0)
     escolher(item.numero)
     // Mostra a face da unidade na hora em que o sol bate nela
-    setHora(item.sol === 'manha' ? 9 : 16)
+    mudarHora(item.sol === 'manha' ? 9 : 16)
   }
 
   // Ao filtrar, a maquete já acende um apartamento que serve: o mais perto do andar em que a pessoa estava
@@ -130,7 +145,16 @@ export function Escolha() {
   return (
     <div className="escolha" ref={raiz}>
       <div className="escolha-maquete">
-        <Maquete hora={hora} unidade={unidade} entrada={entrada} mobilia={mobilia} aoEntrar={entrar} aoSair={() => setEntrada(0)} />
+        <Maquete
+          hora={hora}
+          unidade={unidade}
+          entrada={entrada}
+          mobilia={mobilia}
+          sem3d={sem3d}
+          aoEntrar={entrar}
+          aoSair={() => setEntrada(0)}
+          aoFalhar={aoFalhar}
+        />
         {entrada > 0 && (
           <div className="relogio mobilia">
             <label htmlFor="mobilia">
@@ -170,7 +194,7 @@ export function Escolha() {
             max={18}
             step={0.5}
             value={hora}
-            onChange={(evento) => setHora(Number(evento.target.value))}
+            onChange={(evento) => mudarHora(Number(evento.target.value))}
             style={{ '--cheio': `${((hora - 6) / 12) * 100}%` } as React.CSSProperties}
           />
           <p aria-live="polite">
@@ -282,12 +306,14 @@ export function Escolha() {
               <dd>{unidade.tipo.banheiros}</dd>
             </div>
           </dl>
-          <button type="button" className="ficha-3d" onClick={entrar} disabled={entrada > 0}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12v9m0-9L4 7.5" />
-            </svg>
-            {entrada > 0 ? 'Você está vendo este apartamento em 3D' : 'Ver este apartamento mobiliado em 3D'}
-          </button>
+          {!sem3d && (
+            <button type="button" className="ficha-3d" onClick={entrar} disabled={entrada > 0}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12v9m0-9L4 7.5" />
+              </svg>
+              {entrada > 0 ? 'Você está vendo este apartamento em 3D' : 'Ver este apartamento mobiliado em 3D'}
+            </button>
+          )}
           <Planta tipo={unidade.tipo} />
           <div className="ficha-acoes">
             <a className="botao" href="#pagamento">
