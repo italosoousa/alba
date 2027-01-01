@@ -147,8 +147,12 @@ fieldset {
   font-size: 0.9375rem;
 }
 
+/* Ocupa a largura toda e, em tela muito estreita, quebra em duas linhas em vez de estourar a caixa */
 .botao-largo {
   width: 100%;
+  padding: 8px 20px;
+  text-align: center;
+  white-space: normal;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -247,6 +251,7 @@ fieldset {
 
 .menu-botao {
   display: none;
+  flex: none;
   place-content: center;
   gap: 6px;
   width: 44px;
@@ -304,6 +309,14 @@ fieldset {
   height: 10px;
   border-radius: 50%;
   background: var(--sol);
+}
+
+/* Enquanto a animação da abertura não começa, o que ela vai mostrar fica guardado (veja app/layout.tsx) */
+.abertura-espera .abertura-texto > *,
+.abertura-espera .abertura-foto img,
+.abertura-espera .abertura-preco,
+.abertura-espera .fatos div {
+  visibility: hidden;
 }
 
 .abertura-apoio {
@@ -601,6 +614,17 @@ input[type='range']::-moz-range-thumb {
 
 .maquete-canvas:active {
   cursor: grabbing;
+}
+
+.maquete-aviso {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 24px clamp(20px, 8%, 64px);
+  color: var(--tinta);
+  text-align: center;
 }
 
 .maquete-entrar {
@@ -1214,6 +1238,18 @@ input[type='range']::-moz-range-thumb {
   margin-top: clamp(-80px, -5vw, -24px);
 }
 
+/* As molduras das fotos têm um fundo, para não ficarem em branco enquanto a imagem chega */
+.decorado-foto,
+.lazer-fotos,
+.bairro-foto,
+.abertura-foto img {
+  background: var(--linha);
+}
+
+.lazer-fotos {
+  background: #3a434d;
+}
+
 .decorado-foto {
   overflow: hidden;
   border-radius: var(--raio-g);
@@ -1249,7 +1285,7 @@ input[type='range']::-moz-range-thumb {
 
 .decorado figcaption small {
   margin-top: 4px;
-  color: #8a918f;
+  color: #6b7370;
   font-size: 0.75rem;
 }
 
@@ -1732,6 +1768,12 @@ input[type='range']::-moz-range-thumb {
 }
 
 .visita-unidade a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin-block: -10px;
+  padding-inline: 8px;
+  margin-right: -8px;
   color: var(--folha);
   font-weight: 650;
 }
@@ -1771,11 +1813,48 @@ input[type='range']::-moz-range-thumb {
   letter-spacing: 0;
 }
 
+.rodape a {
+  display: inline-block;
+  padding-block: 5px;
+  text-decoration-color: rgb(255 255 255 / 0.35);
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rodape a:hover {
+    color: #fff;
+  }
+}
+
 .rodape-aviso {
   grid-column: 1 / -1;
   padding-top: 24px;
   border-top: 1px solid rgb(255 255 255 / 0.16);
   font-size: 0.8125rem;
+}
+
+/* ---------- Página não encontrada ---------- */
+.perdida {
+  display: grid;
+  gap: 22px;
+  align-content: center;
+  justify-items: start;
+  min-height: 100svh;
+  max-width: 44rem;
+  padding: 48px var(--margem);
+}
+
+.perdida p:not(.abertura-local) {
+  color: var(--suave);
+  font-size: 1.1875rem;
+}
+
+/* Janela baixa: por dentro do apartamento a moldura encolhe, para a mobília e o relógio do sol caberem na tela */
+@media (min-width: 901px) {
+  .maquete-dentro {
+    height: min(60svh, 620px, 100svh - var(--cabecalho) - 272px);
+    min-height: 260px;
+  }
 }
 
 /* ---------- Telas médias ---------- */
@@ -1933,6 +2012,10 @@ input[type='range']::-moz-range-thumb {
 }
 
 @media (max-width: 600px) {
+  .cabecalho {
+    gap: 12px;
+  }
+
   .cabecalho .botao {
     min-height: 44px;
     padding-inline: 16px;
@@ -1966,6 +2049,23 @@ input[type='range']::-moz-range-thumb {
 
   .etapas-do-plano strong {
     font-size: 1.375rem;
+  }
+}
+
+/* Telas muito estreitas: o espelho de vendas aperta para "Reservada" caber na célula */
+@media (max-width: 360px) {
+  .espelho-topo,
+  .espelho-andar {
+    grid-template-columns: 24px repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .celula {
+    padding: 8px 4px;
+  }
+
+  .celula span {
+    letter-spacing: -0.03em;
   }
 }
 

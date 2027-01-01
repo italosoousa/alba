@@ -13,6 +13,8 @@ export function Movimento({ children }: { children: React.ReactNode }) {
 
   useGSAP(
     () => {
+      // A partir daqui quem esconde e mostra a abertura é a animação (veja PREPARAR_ABERTURA em app/layout.tsx)
+      document.documentElement.classList.remove('abertura-espera')
       const mm = gsap.matchMedia()
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         // Abertura: um único momento ao carregar. O texto sobe em ordem e a foto se abre de baixo para cima.

@@ -31,6 +31,8 @@ jobs:
       - run: pnpm build
         env:
           BASE_PATH: /alba
+          # Endereço público, para os links de compartilhamento (Open Graph) saírem completos
+          SITE_URL: https://italosoousa.github.io
       # Sem este arquivo o GitHub Pages ignora a pasta _next
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3

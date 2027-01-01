@@ -13,6 +13,8 @@ import { EMPREENDIMENTO, TIPOS, UNIDADES, formatarMes, formatarPrecoCurto } from
 const disponiveis = UNIDADES.filter((unidade) => unidade.situacao === 'disponivel')
 const menorPreco = Math.min(...disponiveis.map((unidade) => unidade.preco))
 const areas = TIPOS.map((tipo) => tipo.area)
+// O ano do rodapé é o da publicação: o site é remontado a cada atualização
+const ANO = new Date().getFullYear()
 
 export default function Pagina() {
   return (
@@ -57,7 +59,7 @@ export default function Pagina() {
               </div>
               <div>
                 <dt>Quartos</dt>
-                <dd>2 e 3, com suíte</dd>
+                <dd>2 ou 3, até 3 suítes</dd>
               </div>
               <div>
                 <dt>Vagas</dt>
@@ -117,7 +119,7 @@ export default function Pagina() {
           <section className="secao" id="bairro">
             <div className="bairro">
               <figure className="bairro-foto" data-revela>
-                <img src={foto(RUA.id, 1400)} alt={RUA.descricao} loading="lazy" data-paralaxe />
+                <img src={foto(RUA.id, 1000)} alt={RUA.descricao} loading="lazy" data-paralaxe />
                 <figcaption>Foto ilustrativa: @{RUA.autor}, Unsplash</figcaption>
               </figure>
               <div>
@@ -173,7 +175,7 @@ export default function Pagina() {
           </section>
 
           <section className="visita" id="visita">
-            <img className="visita-fundo" src={foto(FACHADA.id, 1600)} alt="" loading="lazy" />
+            <img className="visita-fundo" src={foto(FACHADA.id, 1400)} alt="" loading="lazy" />
             <div className="visita-texto" data-revela>
               <h2>Venha ver de perto</h2>
               <p>
@@ -196,8 +198,14 @@ export default function Pagina() {
         </div>
         <div>
           <h2>Vendas</h2>
-          <p>{EMPREENDIMENTO.telefone}</p>
-          <p>{EMPREENDIMENTO.email}</p>
+          <p>
+            <a href={`https://wa.me/${EMPREENDIMENTO.whatsapp}`} target="_blank" rel="noopener noreferrer">
+              {EMPREENDIMENTO.telefone}
+            </a>
+          </p>
+          <p>
+            <a href={`mailto:${EMPREENDIMENTO.email}`}>{EMPREENDIMENTO.email}</a>
+          </p>
           <p>{EMPREENDIMENTO.creci}</p>
         </div>
         <div>
@@ -205,7 +213,7 @@ export default function Pagina() {
           <p>Incorporação registrada sob o nº {EMPREENDIMENTO.registro}.</p>
         </div>
         <p className="rodape-aviso">
-          Site de demonstração: empreendimento, incorporadora, preços, registro e contatos são fictícios. As fotos são ilustrativas e
+          © {ANO} {EMPREENDIMENTO.incorporadora}. Site de demonstração: empreendimento, incorporadora, preços, registro e contatos são fictícios. As fotos são ilustrativas e
           a maquete digital é uma representação artística.
         </p>
       </footer>
