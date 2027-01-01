@@ -670,6 +670,9 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
   tampo.receiveShadow = true
   cena.add(tampo)
 
+  /** Algo na cena mudou desde o último quadro. Com tudo parado, a imagem não é refeita: poupa bateria. */
+  let mudou = true
+
   const corDoMeioDia = new THREE.Color(0xfff6e6)
   const corDaBeira = new THREE.Color(0xffb574)
   function definirHora(hora: number, face: Face) {
@@ -682,6 +685,7 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
     sol.color.copy(corDaBeira).lerp(corDoMeioDia, Math.min(1, altura * 1.4))
     sol.intensity = 1.3 + altura * 1.1
     ceu.intensity = 0.3 + altura * 0.2
+    mudou = true
   }
   definirHora(9, 'frente')
 
@@ -717,6 +721,7 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
       peca.userData.alvo = peca.userData.nivel <= nivel + 0.001 ? 1 : 0
       if (jaPronta || menosMovimento) peca.userData.mostra = peca.userData.alvo
     }
+    mudou = true
     aplicarMobilia(0)
   }
   /** Cada peça cresce ou encolhe até o tamanho dela em cerca de um quarto de segundo. */
@@ -724,6 +729,7 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
     for (const peca of mobilia) {
       const { alvo, mostra } = peca.userData
       const agora = alvo > mostra ? Math.min(alvo, mostra + passo) : Math.max(alvo, mostra - passo)
+      if (agora !== mostra) mudou = true
       peca.userData.mostra = agora
       peca.visible = agora > 0.01
       peca.scale.setScalar(0.55 + 0.45 * (1 - (1 - agora) ** 3))
@@ -738,6 +744,7 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
     renderizador.setSize(largura, altura, false)
     camera.aspect = largura / altura
     camera.updateProjectionMatrix()
+    mudou = true
     // Recuo que faz a planta caber na largura e na altura do quadro
     const metade = Math.tan(THREE.MathUtils.degToRad(15))
     const porLargura = (tipo.largura * 0.68) / (metade * camera.aspect)
@@ -757,8 +764,10 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
 
   let naTela = true
   let quadro = 0
-  const observadorDeTela = new IntersectionObserver(([entrada]) => {
-    naTela = entrada.isIntersecting
+  const observadorDeTela = new IntersectionObserver((entradas) => {
+    // Numa rolagem rápida chegam vários avisos de uma vez: vale o último, que é o estado de agora
+    naTela = entradas[entradas.length - 1].isIntersecting
+    if (naTela) mudou = true
     if (naTela && !quadro) quadro = requestAnimationFrame(desenhar)
   })
   observadorDeTela.observe(canvas)
@@ -782,11 +791,16 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
       camera.lookAt(alvo)
       controles.enabled = chegada >= 1
       if (chegada >= 1) controles.update()
-    } else {
-      controles.update()
+      mudou = true
+    } else if (controles.update()) {
+      // A câmera ainda está girando, pelo arraste ou pelo embalo dele
+      mudou = true
     }
-    renderizador.render(cena, camera)
-    if (!canvas.dataset.pronta) canvas.dataset.pronta = 'sim'
+    if (mudou) {
+      mudou = false
+      renderizador.render(cena, camera)
+      if (!canvas.dataset.pronta) canvas.dataset.pronta = 'sim'
+    }
     quadro = requestAnimationFrame(desenhar)
   }
   if (chegada >= 1) {

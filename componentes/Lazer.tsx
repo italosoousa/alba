@@ -2,7 +2,7 @@
 'use client'
 
 import { useState } from 'react'
-import { LAZER, OUTROS_ITENS, foto } from '@/lib/conteudo'
+import { LAZER, OUTROS_ITENS, fotoPorTela } from '@/lib/conteudo'
 
 /** Áreas comuns: a lista troca a foto ao lado. As fotos ficam empilhadas e só a escolhida aparece. */
 export function Lazer() {
@@ -12,7 +12,7 @@ export function Lazer() {
       <div className="lazer-fotos">
         {LAZER.map((item, indice) => (
           <figure key={item.id} className={indice === ativo ? 'lazer-foto-ativa' : undefined} aria-hidden={indice !== ativo}>
-            <img src={foto(item.id, 1400)} alt={item.descricao} loading="lazy" />
+            <img {...fotoPorTela(item.id, 4 / 3)} sizes="(max-width: 900px) 90vw, 50vw" alt={item.descricao} loading="lazy" decoding="async" />
             <figcaption>Foto ilustrativa: @{item.autor}, Unsplash</figcaption>
           </figure>
         ))}

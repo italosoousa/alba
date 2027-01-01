@@ -192,6 +192,7 @@ fieldset {
   align-items: baseline;
   gap: 8px;
   margin-right: auto;
+  padding-block: 2px;
   text-decoration: none;
 }
 
@@ -346,13 +347,21 @@ fieldset {
   object-position: 60% 40%;
 }
 
+/* O crédito fica sobre a foto: a tarja escura garante a leitura em qualquer trecho dela */
+.abertura-foto figcaption,
+.lazer-fotos figcaption,
+.bairro-foto figcaption {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgb(23 33 43 / 0.55);
+}
+
 .abertura-foto figcaption {
   position: absolute;
   right: 16px;
   bottom: 12px;
   color: #fff;
   font-size: 0.75rem;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
 }
 
 .abertura-preco {
@@ -1328,8 +1337,8 @@ input[type='range']::-moz-range-thumb {
   position: absolute;
   right: 16px;
   bottom: 12px;
+  color: #fff;
   font-size: 0.75rem;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
 }
 
 .lazer-lista {
@@ -1437,7 +1446,6 @@ input[type='range']::-moz-range-thumb {
   bottom: 12px;
   color: #fff;
   font-size: 0.75rem;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
 }
 
 .trajetos {
@@ -2009,6 +2017,11 @@ input[type='range']::-moz-range-thumb {
   .rodape {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* No toque, telefone e e-mail do rodapé têm a altura de um dedo */
+  .rodape a {
+    padding-block: 11px;
+  }
 }
 
 @media (max-width: 600px) {
@@ -2125,5 +2138,17 @@ input[type='range']::-moz-range-thumb {
 
   .maquete-legenda strong {
     font-size: 1rem;
+  }
+}
+
+/* Celular deitado: a maquete presa no topo tomaria a tela inteira. Ela rola com a página e usa a altura que há */
+@media (max-width: 900px) and (max-height: 560px) {
+  .escolha-maquete {
+    position: static;
+  }
+
+  .maquete,
+  .maquete-dentro {
+    height: calc(100svh - var(--cabecalho) - 24px);
   }
 }

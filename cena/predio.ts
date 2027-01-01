@@ -476,8 +476,9 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
   // ---------- Quadros ----------
   let naTela = true
   let quadro = 0
-  const observadorDeTela = new IntersectionObserver(([entrada]) => {
-    naTela = entrada.isIntersecting
+  const observadorDeTela = new IntersectionObserver((entradas) => {
+    // Numa rolagem rápida chegam vários avisos de uma vez: vale o último, que é o estado de agora
+    naTela = entradas[entradas.length - 1].isIntersecting
     if (naTela && !quadro) quadro = requestAnimationFrame(desenhar)
   })
   observadorDeTela.observe(canvas)

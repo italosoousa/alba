@@ -7,7 +7,7 @@ import { useRef } from 'react'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
-/** Movimento da página: blocos que surgem, números que contam e fotos que deslizam com a rolagem. */
+/** Movimento da página: a abertura, blocos que surgem, barras que enchem e fotos que deslizam com a rolagem. */
 export function Movimento({ children }: { children: React.ReactNode }) {
   const raiz = useRef<HTMLDivElement>(null)
 
@@ -42,23 +42,6 @@ export function Movimento({ children }: { children: React.ReactNode }) {
           once: true,
           onEnter: (blocos) =>
             gsap.to(blocos, { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.07, overwrite: true }),
-        })
-
-        gsap.utils.toArray<HTMLElement>('[data-conta]').forEach((numero) => {
-          const fim = Number(numero.dataset.conta)
-          const casas = Number(numero.dataset.casas ?? 0)
-          const escrever = (valor: number) => {
-            numero.textContent = valor.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })
-          }
-          const contador = { valor: 0 }
-          escrever(0)
-          gsap.to(contador, {
-            valor: fim,
-            duration: 1.6,
-            ease: 'power2.out',
-            onUpdate: () => escrever(contador.valor),
-            scrollTrigger: { trigger: numero, start: 'top 92%', once: true },
-          })
         })
 
         gsap.utils.toArray<HTMLElement>('[data-paralaxe]').forEach((imagem) => {

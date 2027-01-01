@@ -1,7 +1,36 @@
-/** As fotos vêm direto do Unsplash, sem cópia no projeto. São ilustrativas. */
-export function foto(id: string, largura: number): string {
-  return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${largura}&q=75`
+/**
+ * As fotos vêm direto do Unsplash, sem cópia no projeto. São ilustrativas.
+ * Com `proporcao` (largura dividida pela altura), o próprio Unsplash corta a foto pelo centro no formato da moldura.
+ */
+export function foto(id: string, largura: number, proporcao?: number): string {
+  const altura = proporcao ? `&h=${Math.round(largura / proporcao)}` : ''
+  return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${largura}${altura}&q=75`
 }
+
+/** Larguras pedidas ao Unsplash. O navegador escolhe a menor que serve para a tela. */
+const LARGURAS = [480, 640, 828, 1080, 1400]
+
+/**
+ * O que a tag da foto precisa para baixar só o tamanho que a tela pede. `formato` é a proporção
+ * (largura dividida pela altura) da imagem que chega: a da moldura, quando a foto é cortada nela,
+ * ou a do original. `cortar: false` mantém a foto inteira.
+ */
+export function fotoPorTela(id: string, formato: number, cortar = true) {
+  const proporcao = cortar ? formato : undefined
+  const maior = LARGURAS[LARGURAS.length - 1]
+  return {
+    src: foto(id, maior, proporcao),
+    srcSet: LARGURAS.map((largura) => `${foto(id, largura, proporcao)} ${largura}w`).join(', '),
+    width: maior,
+    height: Math.round(maior / formato),
+  }
+}
+
+/** Proporção da foto da fachada e da rua, que entram inteiras (retrato). */
+export const RETRATO = 2 / 3
+
+/** Largura que a foto da abertura ocupa na tela. A mesma conta vale para o fundo do agendamento, que reusa o arquivo. */
+export const TAMANHO_DA_FACHADA = '(max-width: 900px) 90vw, 41vw'
 
 export interface Foto {
   id: string

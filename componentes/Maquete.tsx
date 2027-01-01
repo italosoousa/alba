@@ -46,7 +46,9 @@ export function Maquete({
   const entrar = useRef(aoEntrar)
   const falhar = useRef(aoFalhar)
   const mobiliaAtual = useRef(mobilia)
+  const moldura = useRef<HTMLDivElement>(null)
   const dentro = entrada > 0
+  const estavaDentro = useRef(dentro)
   const { andar, face, lado, tipo } = unidade
 
   useEffect(() => {
@@ -115,8 +117,24 @@ export function Maquete({
     interior.current?.definirMobilia(mobilia / 100)
   }, [mobilia])
 
+  // O botão que a pessoa acionou some ao entrar e ao sair: o foco vai para o botão que toma o lugar dele,
+  // para quem usa o teclado não voltar ao começo da página. Se ela já está em outro controle, fica onde está.
+  useEffect(() => {
+    if (estavaDentro.current === dentro) return
+    estavaDentro.current = dentro
+    const ativo = document.activeElement as HTMLButtonElement | null
+    const perdido = !ativo || ativo === document.body || ativo.disabled || moldura.current?.contains(ativo)
+    if (perdido) moldura.current?.querySelector<HTMLElement>(dentro ? '.maquete-voltar' : '.maquete-entrar')?.focus({ preventScroll: true })
+  }, [dentro])
+
   return (
-    <div className={`maquete${dentro ? ' maquete-dentro' : ''}`}>
+    <div
+      ref={moldura}
+      className={`maquete${dentro ? ' maquete-dentro' : ''}`}
+      onKeyDown={(evento) => {
+        if (dentro && evento.key === 'Escape') aoSair()
+      }}
+    >
       <canvas
         ref={telaDoPredio}
         className="maquete-canvas"
@@ -131,7 +149,7 @@ export function Maquete({
         </p>
       )}
       {!entrada && !sem3d && (
-        <button type="button" className="maquete-entrar" onClick={aoEntrar}>
+        <button type="button" className="maquete-entrar" aria-label={`Ver o ${unidade.numero} por dentro, em 3D`} onClick={aoEntrar}>
           <i aria-hidden="true" />
           <span>
             Clique no apartamento aceso para <strong>ver o {unidade.numero} por dentro</strong>
@@ -140,7 +158,9 @@ export function Maquete({
       )}
       {dentro && (
         <div className="maquete-interior">
+          {/* Cada cena 3D pede um canvas novo: o contexto da anterior é devolvido ao sair e não volta no mesmo elemento */}
           <canvas
+            key={`${entrada}-${tipo.id}`}
             ref={telaDoInterior}
             className="maquete-canvas"
             role="img"

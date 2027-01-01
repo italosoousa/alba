@@ -7,7 +7,8 @@ import { Movimento } from '@/componentes/Movimento'
 import { Pagamento } from '@/componentes/Pagamento'
 import { ProvedorDaSelecao } from '@/componentes/Selecao'
 import { Visita } from '@/componentes/Visita'
-import { DECORADO, DUVIDAS, FACHADA, OBRA, RUA, foto } from '@/lib/conteudo'
+import { preconnect, preload } from 'react-dom'
+import { DECORADO, DUVIDAS, FACHADA, OBRA, RETRATO, RUA, TAMANHO_DA_FACHADA, fotoPorTela } from '@/lib/conteudo'
 import { EMPREENDIMENTO, TIPOS, UNIDADES, formatarMes, formatarPrecoCurto } from '@/lib/empreendimento'
 
 const disponiveis = UNIDADES.filter((unidade) => unidade.situacao === 'disponivel')
@@ -16,7 +17,18 @@ const areas = TIPOS.map((tipo) => tipo.area)
 // O ano do rodapé é o da publicação: o site é remontado a cada atualização
 const ANO = new Date().getFullYear()
 
+const fachada = fotoPorTela(FACHADA.id, RETRATO, false)
+// A moldura do decorado mostra 116% da altura (a foto desliza com a rolagem): o corte já vem nesse formato.
+// A segunda e a terceira são quadradas; as outras, 4 por 3. Ao lado, a largura de cada uma na tela grande.
+const DECORADO_FORMATO = [4 / 3 / 1.16, 1 / 1.16, 1 / 1.16, 4 / 3 / 1.16]
+const DECORADO_LARGURA = ['52vw', '36vw', '36vw', '44vw']
+const ruaDeitada = fotoPorTela(RUA.id, 4 / 3 / 1.16)
+
 export default function Pagina() {
+  // Só a foto da abertura é pedida antes de tudo; as outras esperam a rolagem chegar perto
+  preconnect('https://images.unsplash.com')
+  preload(fachada.src, { as: 'image', imageSrcSet: fachada.srcSet, imageSizes: TAMANHO_DA_FACHADA, fetchPriority: 'high' })
+
   return (
     <ProvedorDaSelecao>
       <Cabecalho />
@@ -42,7 +54,7 @@ export default function Pagina() {
               </div>
             </div>
             <figure className="abertura-foto">
-              <img src={foto(FACHADA.id, 1400)} alt={FACHADA.descricao} fetchPriority="high" />
+              <img {...fachada} sizes={TAMANHO_DA_FACHADA} alt={FACHADA.descricao} fetchPriority="high" />
               <figcaption>Foto ilustrativa: @{FACHADA.autor}, Unsplash</figcaption>
               <p className="abertura-preco">
                 <span>A partir de</span>
@@ -93,10 +105,17 @@ export default function Pagina() {
               <p>O apartamento modelo de 104 m² está montado no estande, com os mesmos acabamentos que serão entregues.</p>
             </div>
             <div className="decorado">
-              {DECORADO.map((item) => (
+              {DECORADO.map((item, indice) => (
                 <figure key={item.id} data-revela>
                   <div className="decorado-foto">
-                    <img src={foto(item.id, 1400)} alt={item.descricao} loading="lazy" data-paralaxe />
+                    <img
+                      {...fotoPorTela(item.id, DECORADO_FORMATO[indice])}
+                      sizes={`(max-width: 900px) 90vw, ${DECORADO_LARGURA[indice]}`}
+                      alt={item.descricao}
+                      loading="lazy"
+                      decoding="async"
+                      data-paralaxe
+                    />
                   </div>
                   <figcaption>
                     <strong>{item.titulo}</strong>
@@ -119,7 +138,18 @@ export default function Pagina() {
           <section className="secao" id="bairro">
             <div className="bairro">
               <figure className="bairro-foto" data-revela>
-                <img src={foto(RUA.id, 1000)} alt={RUA.descricao} loading="lazy" data-paralaxe />
+                {/* No celular a moldura é deitada: a foto, que é em pé e pesada, já vem cortada nesse formato */}
+                <picture>
+                  <source media="(max-width: 900px)" srcSet={ruaDeitada.srcSet} sizes="90vw" width={ruaDeitada.width} height={ruaDeitada.height} />
+                  <img
+                    {...fotoPorTela(RUA.id, RETRATO, false)}
+                    sizes="36vw"
+                    alt={RUA.descricao}
+                    loading="lazy"
+                    decoding="async"
+                    data-paralaxe
+                  />
+                </picture>
                 <figcaption>Foto ilustrativa: @{RUA.autor}, Unsplash</figcaption>
               </figure>
               <div>
@@ -175,7 +205,7 @@ export default function Pagina() {
           </section>
 
           <section className="visita" id="visita">
-            <img className="visita-fundo" src={foto(FACHADA.id, 1400)} alt="" loading="lazy" />
+            <img className="visita-fundo" {...fachada} sizes={TAMANHO_DA_FACHADA} alt="" loading="lazy" decoding="async" />
             <div className="visita-texto" data-revela>
               <h2>Venha ver de perto</h2>
               <p>

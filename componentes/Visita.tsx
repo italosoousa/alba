@@ -66,7 +66,10 @@ export function Visita() {
       >
         Pedir a visita pelo WhatsApp
       </a>
-      <p className="nota">Abre uma conversa com a mensagem pronta. Você confere antes de enviar.</p>
+      <p className="nota">
+        Abre uma conversa com a mensagem pronta. Você confere antes de enviar. <strong>Site de demonstração:</strong> o número é
+        fictício e ninguém vai responder.
+      </p>
     </form>
   )
 }

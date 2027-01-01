@@ -96,8 +96,8 @@ export function Escolha() {
     if (!alvo || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let quadro = 0
     const observador = new IntersectionObserver(
-      ([entrada]) => {
-        if (!entrada.isIntersecting) return
+      (avisos) => {
+        if (!avisos.some((aviso) => aviso.isIntersecting)) return
         observador.disconnect()
         if (mexeuNaHora.current) return
         const inicio = performance.now()
