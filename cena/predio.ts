@@ -5,7 +5,8 @@ import { carregarModelo, juntarPorMaterial } from './modelos'
 /*
  * O prédio do Alba, modelado a partir de uma foto real (Unsplash, @boombertz). A forma é feita no
  * Blender (scripts/predio.py) e chega como public/modelos/predio.glb; aqui ficam os materiais, a luz,
- * a câmera e o que responde à pessoa (hora do dia, apartamento aceso, entrada).
+ * a câmera e o que responde à pessoa (hora do dia, apartamento aceso, entrada). Se o arquivo não
+ * carregar, entra o prédio em formas simples de cena/predioCodigo.ts.
  *
  * O que a foto mostra e o modelo repete: reboco branco liso; um plano recuado com uma janela de
  * duas folhas por andar; um corpo avançado com a janela larga de três folhas; a sacada em balanço
@@ -39,6 +40,8 @@ const TERREO = 3.4
 const PE_DIREITO = 3
 const ALTURA = TERREO + ANDARES * PE_DIREITO
 const DISTANCIA = 66
+/** Materiais que o modelo do Blender precisa trazer. Sem um deles o arquivo não serve, e entra o prédio em código. */
+const ESPERADOS = ['reboco', 'zinco', 'vidro', 'aluminio', 'grama', 'calcada']
 
 /** Números repetíveis: a mesma semente dá sempre as mesmas cortinas e os mesmos vasos. */
 function sorteio(semente: number) {
@@ -194,19 +197,40 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
     geometria.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   }
 
+  /** As peças entraram na cena: prepara os materiais antes do primeiro quadro, para a maquete não engasgar ao aparecer. */
+  function concluir() {
+    renderizador.compile(cena, camera)
+    pronto = true
+  }
+
+  /** Monta o modelo do Blender. Nada entra na cena antes de estar tudo pronto: se algo falhar no meio, não sobra meia maquete. */
   function montar(modelo: THREE.Group) {
     if (destruido) return
-    for (const [nome, geometria] of juntarPorMaterial(modelo)) {
+    const geometrias = juntarPorMaterial(modelo)
+    for (const nome of ESPERADOS) if (!geometrias.has(nome)) throw new Error(`predio.glb veio sem "${nome}"`)
+    const malhas: THREE.Mesh[] = []
+    for (const [nome, geometria] of geometrias) {
       if (nome === 'reboco') projetarReboco(geometria)
       const malha = new THREE.Mesh(geometria, materiais[nome] ?? materiais.rebocoSombra)
       malha.castShadow = !semSombra.has(nome)
       malha.receiveShadow = true
-      cena.add(malha)
-      descartaveis.push(geometria)
+      malhas.push(malha)
     }
-    // Prepara os materiais antes do primeiro quadro, para a maquete não engasgar ao aparecer
-    renderizador.compile(cena, camera)
-    pronto = true
+    cena.add(...malhas)
+    descartaveis.push(...geometrias.values())
+    concluir()
+  }
+
+  /** Sem o modelo do Blender, entra o prédio em formas simples, com as mesmas medidas. O código dele só é baixado aqui. */
+  async function montarReserva() {
+    const { montarPredioEmCodigo } = await import('./predioCodigo')
+    if (destruido) return
+    const reserva = montarPredioEmCodigo(materiais)
+    // As caixas trazem a textura esticada de ponta a ponta: o grão do reboco é repetido para não ficar borrado
+    reboco.bumpMap?.repeat.set(6, 6)
+    cena.add(reserva.grupo)
+    descartaveis.push(...reserva.descartaveis)
+    concluir()
   }
 
   // O arquivo só é pedido quando a maquete está para entrar na tela
@@ -214,9 +238,13 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
     (entradas) => {
       if (!entradas.some((entrada) => entrada.isIntersecting)) return
       observadorDeChegada.disconnect()
-      carregarModelo('predio').then(montar, () => {
-        if (!destruido) aoFalhar?.()
-      })
+      carregarModelo('predio')
+        .then(montar)
+        .catch(montarReserva)
+        // Só se a reserva também falhar a maquete dá lugar ao aviso
+        .catch(() => {
+          if (!destruido) aoFalhar?.()
+        })
     },
     { rootMargin: '100% 0px' },
   )

@@ -6,6 +6,7 @@
  * O que muda de tamanho com a planta (paredes, pisos, bancadas, armários, tapetes) é montado aqui.
  * Os móveis de forma própria (sofá, camas, cadeiras, plantas, louças) são modelados no Blender
  * (scripts/moveis.py) e chegam em public/modelos/moveis.glb: cada um é procurado pelo nome.
+ * Se o arquivo não carregar, entram os móveis em formas simples de cena/moveisCodigo.ts.
  */
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -93,7 +94,7 @@ export interface OpcoesDoApartamento {
   espera: number
   /** Quanto da mobília aparece logo de início, de 0 a 1. */
   mobilia: number
-  /** Chamado se o arquivo dos móveis não baixar. */
+  /** Chamado se nem o arquivo dos móveis nem os móveis de reserva puderem ser montados. */
   aoFalhar?(): void
 }
 
@@ -226,11 +227,12 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
    * Os móveis do Blender entram quando o arquivo chega. Até lá, cada pedido fica anotado,
    * com o nível de mobília em que foi feito.
    */
-  const pedidos: ((moveis: THREE.Object3D) => void)[] = []
+  const pedidos: { nome: string; colocar(moveis: THREE.Object3D): void }[] = []
   /** Móvel do arquivo, pelo nome: x e z são o ponto da planta onde ele pousa; o giro diz para onde olha (0 é para baixo na planta). */
   function movel(nome: string, x: number, z: number, giro = 0, { y = 0, escala = 1, trocas }: { y?: number; escala?: number; trocas?: Record<string, THREE.Material> } = {}) {
     const nivel = nivelDaVez
-    pedidos.push((moveis) => {
+    pedidos.push({ nome, colocar })
+    function colocar(moveis: THREE.Object3D) {
       const molde = moveis.getObjectByName(nome)
       if (!molde) return
       const copia = molde.clone()
@@ -246,7 +248,7 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
       copia.rotation.y = giro
       copia.scale.setScalar(escala)
       mobiliar(nivel, () => registrar(copia))
-    })
+    }
   }
 
   // ---------- Pisos ----------
@@ -665,20 +667,32 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
 
   // Os móveis modelados: o arquivo costuma já estar na memória, pedido quando a maquete apareceu na tela
   let destruido = false
-  carregarModelo('moveis').then(
-    (moveis) => {
-      if (destruido) return
-      const antes = mobilia.length
-      for (const pedido of pedidos) pedido(moveis)
-      // Se a pessoa já está vendo o apartamento, os móveis crescem no lugar em vez de surgir de uma vez
-      if (canvas.dataset.pronta && !menosMovimento) for (const peca of mobilia.slice(antes)) peca.userData.mostra = 0
-      definirMobilia(nivelDaMobilia, !canvas.dataset.pronta)
-      renderizador.compile(cena, camera)
-    },
-    () => {
+  /** Os móveis de reserva, quando foram usados: as formas deles são liberadas junto com a cena. */
+  let reserva: THREE.Group | null = null
+
+  function mobiliarCom(moveis: THREE.Object3D) {
+    if (destruido) return
+    const antes = mobilia.length
+    for (const pedido of pedidos) pedido.colocar(moveis)
+    // Se a pessoa já está vendo o apartamento, os móveis crescem no lugar em vez de surgir de uma vez
+    if (canvas.dataset.pronta && !menosMovimento) for (const peca of mobilia.slice(antes)) peca.userData.mostra = 0
+    definirMobilia(nivelDaMobilia, !canvas.dataset.pronta)
+    renderizador.compile(cena, camera)
+  }
+
+  carregarModelo('moveis')
+    .then((moveis) => {
+      // Confere tudo antes de colocar a primeira peça: um arquivo pela metade não deixa o apartamento meio mobiliado
+      for (const { nome } of pedidos) if (!moveis.getObjectByName(nome)) throw new Error(`moveis.glb veio sem "${nome}"`)
+      return moveis
+    })
+    // Sem o arquivo do Blender, entram os móveis em formas simples. O código deles só é baixado aqui.
+    .catch(async () => (reserva = (await import('./moveisCodigo')).criarMoveisEmCodigo()))
+    .then(mobiliarCom)
+    // Só se a reserva também falhar a vista de dentro dá lugar ao aviso
+    .catch(() => {
       if (!destruido) aoFalhar?.()
-    },
-  )
+    })
 
   function ajustar() {
     const largura = canvas.clientWidth
@@ -763,11 +777,13 @@ export function criarApartamento(canvas: HTMLCanvasElement, tipo: Tipo, { menosM
     observadorDeTela.disconnect()
     controles.dispose()
     const usados = new Set<THREE.Material>(Object.values(materiais))
-    cena.traverse((objeto) => {
+    const liberar = (objeto: THREE.Object3D) => {
       const malha = objeto as THREE.Mesh
       malha.geometry?.dispose()
       for (const material of Array.isArray(malha.material) ? malha.material : malha.material ? [malha.material] : []) usados.add(material)
-    })
+    }
+    cena.traverse(liberar)
+    reserva?.traverse(liberar)
     for (const material of usados) material.dispose()
     for (const textura of [tacos, deque, porcelanato, listras]) textura.dispose()
     cena.environment?.dispose()

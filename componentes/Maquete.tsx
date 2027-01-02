@@ -64,7 +64,7 @@ export function Maquete({
     try {
       criado = criarPredio(telaDoPredio.current, menosMovimento(), () => entrar.current(), () => falhar.current())
     } catch {
-      // Sem WebGL (ou se o modelo não baixar) a página segue inteira: só a maquete dá lugar a um aviso
+      // Sem WebGL a página segue inteira: só a maquete dá lugar a um aviso. Se o modelo não baixar, entra o prédio em código
       falhar.current()
       return
     }
@@ -81,7 +81,7 @@ export function Maquete({
     const observador = new IntersectionObserver((avisos) => {
       if (!avisos.some((aviso) => aviso.isIntersecting)) return
       observador.disconnect()
-      // Se falhar aqui, a entrada tenta de novo e avisa
+      // Se falhar aqui, a entrada tenta de novo e, sem o arquivo, usa os móveis em código
       carregarModelo('moveis').catch(() => {})
     })
     observador.observe(moldura.current)
