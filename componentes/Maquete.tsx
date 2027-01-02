@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { criarApartamento, type Apartamento } from '@/cena/apartamento'
+import { carregarModelo } from '@/cena/modelos'
 import { criarPredio, type Predio } from '@/cena/predio'
 import type { Unidade } from '@/lib/empreendimento'
 
@@ -61,9 +62,9 @@ export function Maquete({
     if (!telaDoPredio.current) return
     let criado: Predio
     try {
-      criado = criarPredio(telaDoPredio.current, menosMovimento(), () => entrar.current())
+      criado = criarPredio(telaDoPredio.current, menosMovimento(), () => entrar.current(), () => falhar.current())
     } catch {
-      // Sem WebGL a página segue inteira: só a maquete dá lugar a um aviso
+      // Sem WebGL (ou se o modelo não baixar) a página segue inteira: só a maquete dá lugar a um aviso
       falhar.current()
       return
     }
@@ -72,6 +73,19 @@ export function Maquete({
       criado.destruir()
       predio.current = null
     }
+  }, [])
+
+  // Os móveis são pedidos quando a maquete aparece na tela, para já estarem na memória na hora de entrar
+  useEffect(() => {
+    if (!moldura.current) return
+    const observador = new IntersectionObserver((avisos) => {
+      if (!avisos.some((aviso) => aviso.isIntersecting)) return
+      observador.disconnect()
+      // Se falhar aqui, a entrada tenta de novo e avisa
+      carregarModelo('moveis').catch(() => {})
+    })
+    observador.observe(moldura.current)
+    return () => observador.disconnect()
   }, [])
 
   useEffect(() => {
@@ -93,6 +107,7 @@ export function Maquete({
         menosMovimento: parado,
         espera: parado ? 0 : ESPERA,
         mobilia: mobiliaAtual.current / 100,
+        aoFalhar: () => falhar.current(),
       })
     } catch {
       falhar.current()

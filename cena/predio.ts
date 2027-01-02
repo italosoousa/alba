@@ -1,8 +1,11 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { carregarModelo, juntarPorMaterial } from './modelos'
 
 /*
- * O prédio do Alba, modelado a partir de uma foto real (Unsplash, @boombertz).
+ * O prédio do Alba, modelado a partir de uma foto real (Unsplash, @boombertz). A forma é feita no
+ * Blender (scripts/predio.py) e chega como public/modelos/predio.glb; aqui ficam os materiais, a luz,
+ * a câmera e o que responde à pessoa (hora do dia, apartamento aceso, entrada).
  *
  * O que a foto mostra e o modelo repete: reboco branco liso; um plano recuado com uma janela de
  * duas folhas por andar; um corpo avançado com a janela larga de três folhas; a sacada em balanço
@@ -34,10 +37,7 @@ export interface Predio {
 const ANDARES = 6
 const TERREO = 3.4
 const PE_DIREITO = 3
-const LARGURA = 24
-const FUNDO = 12
 const ALTURA = TERREO + ANDARES * PE_DIREITO
-const AVANCO = 1.2
 const DISTANCIA = 66
 
 /** Números repetíveis: a mesma semente dá sempre as mesmas cortinas e os mesmos vasos. */
@@ -63,7 +63,6 @@ function texturaDeReboco(): THREE.CanvasTexture {
   ctx.putImageData(imagem, 0, 0)
   const textura = new THREE.CanvasTexture(tela)
   textura.wrapS = textura.wrapT = THREE.RepeatWrapping
-  textura.repeat.set(6, 6)
   return textura
 }
 
@@ -119,7 +118,7 @@ function ambienteDeCeu(renderizador: THREE.WebGLRenderer): THREE.Texture {
   return ambiente
 }
 
-export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, aoClicarNoDestaque?: () => void): Predio {
+export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, aoClicarNoDestaque?: () => void, aoFalhar?: () => void): Predio {
   const renderizador = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderizador.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderizador.toneMapping = THREE.ACESFilmicToneMapping
@@ -145,194 +144,83 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
   canvas.style.touchAction = 'pan-y'
 
   // ---------- Materiais ----------
+  // O modelo vem do Blender (scripts/predio.py) só com a forma: cada material dele é trocado, pelo nome, por um destes
   const reboco = new THREE.MeshStandardMaterial({ color: 0xf3f2ed, roughness: 0.93, bumpMap: texturaDeReboco(), bumpScale: 0.35 })
-  const rebocoSombra = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.95 })
-  const zinco = new THREE.MeshStandardMaterial({ color: 0x3d434b, roughness: 0.55, metalness: 0.6 })
-  const aluminio = new THREE.MeshStandardMaterial({ color: 0xc4c7c9, roughness: 0.45, metalness: 0.7 })
-  const vidro = new THREE.MeshStandardMaterial({ color: 0xd3deea, roughness: 0.08, metalness: 0.95, envMapIntensity: 3.4 })
-  const vidroEscuro = new THREE.MeshStandardMaterial({ color: 0x73879c, roughness: 0.1, metalness: 0.95, envMapIntensity: 2.4 })
-  const cortina = new THREE.MeshStandardMaterial({ color: 0xe9e2df, roughness: 0.6, metalness: 0.1, envMapIntensity: 0.9 })
-  const madeira = new THREE.MeshStandardMaterial({ color: 0x8a6243, roughness: 0.8 })
-  const pedra = new THREE.MeshStandardMaterial({ color: 0x8d8f8c, roughness: 0.9 })
-  const vaso = new THREE.MeshStandardMaterial({ color: 0x2f3338, roughness: 0.8 })
-  const folha = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.9 })
-  const folhaClara = new THREE.MeshStandardMaterial({ color: 0x5c9a45, roughness: 0.9 })
-  const folhaEscura = new THREE.MeshStandardMaterial({ color: 0x2c5c2f, roughness: 0.95 })
-  const tronco = new THREE.MeshStandardMaterial({ color: 0x4f3d2e, roughness: 1 })
-  const grama = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: texturaDeGrama() })
-  const calcada = new THREE.MeshStandardMaterial({ color: 0xcfcdc6, roughness: 0.95 })
-  const baseDaMaquete = new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.6 })
-
-  const cubo = new THREE.BoxGeometry(1, 1, 1)
-  const descartaveis: { dispose(): void }[] = [cubo]
-
-  /** Caixa definida pelos cantos, que é como a fachada foi medida na foto. */
-  function caixa(pai: THREE.Object3D, material: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, sombra = true) {
-    const malha = new THREE.Mesh(cubo, material)
-    malha.scale.set(x1 - x0, y1 - y0, z1 - z0)
-    malha.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
-    malha.castShadow = sombra
-    malha.receiveShadow = true
-    pai.add(malha)
-    return malha
+  const luzDosPostes = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffd58a, emissiveIntensity: 0.4, roughness: 0.6 })
+  const materiais: Record<string, THREE.Material> = {
+    reboco,
+    rebocoSombra: new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.95 }),
+    zinco: new THREE.MeshStandardMaterial({ color: 0x3d434b, roughness: 0.55, metalness: 0.6 }),
+    aluminio: new THREE.MeshStandardMaterial({ color: 0xc4c7c9, roughness: 0.45, metalness: 0.7 }),
+    vidro: new THREE.MeshStandardMaterial({ color: 0xd3deea, roughness: 0.08, metalness: 0.95, envMapIntensity: 3.4 }),
+    vidroEscuro: new THREE.MeshStandardMaterial({ color: 0x73879c, roughness: 0.1, metalness: 0.95, envMapIntensity: 2.4 }),
+    cortina: new THREE.MeshStandardMaterial({ color: 0xe9e2df, roughness: 0.6, metalness: 0.1, envMapIntensity: 0.9 }),
+    madeira: new THREE.MeshStandardMaterial({ color: 0x8a6243, roughness: 0.8 }),
+    madeiraEscura: new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.85 }),
+    pedra: new THREE.MeshStandardMaterial({ color: 0x8d8f8c, roughness: 0.9 }),
+    peitoril: new THREE.MeshStandardMaterial({ color: 0xc9c8c2, roughness: 0.7 }),
+    piso: new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.85 }),
+    laje: new THREE.MeshStandardMaterial({ color: 0xb8b6af, roughness: 0.95 }),
+    painelSolar: new THREE.MeshStandardMaterial({ color: 0x1b2a44, roughness: 0.25, metalness: 0.6, envMapIntensity: 1.6 }),
+    vaso: new THREE.MeshStandardMaterial({ color: 0x2f3338, roughness: 0.8 }),
+    folha: new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.9 }),
+    folhaClara: new THREE.MeshStandardMaterial({ color: 0x5c9a45, roughness: 0.9 }),
+    folhaEscura: new THREE.MeshStandardMaterial({ color: 0x2c5c2f, roughness: 0.95 }),
+    tronco: new THREE.MeshStandardMaterial({ color: 0x4f3d2e, roughness: 1 }),
+    grama: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: texturaDeGrama() }),
+    calcada: new THREE.MeshStandardMaterial({ color: 0xcfcdc6, roughness: 0.95 }),
+    base: new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.6 }),
+    luz: luzDosPostes,
   }
+  // Vidros e luzes não fazem sombra: são finos demais, ou são a própria luz
+  const semSombra = new Set(['vidro', 'vidroEscuro', 'cortina', 'luz'])
+  const descartaveis: { dispose(): void }[] = Object.values(materiais)
 
-  const sorte = sorteio(304)
+  // ---------- O prédio e o terreno ----------
+  let pronto = false
+  let destruido = false
 
-  /** Janela de alumínio vista de frente: a moldura e as folhas de vidro, com as larguras da foto. */
-  function janela(pai: THREE.Object3D, x: number, y: number, z: number, folhas: number[], altura: number, giro = 0) {
-    const grupo = new THREE.Group()
-    const largura = folhas.reduce((soma, folhaAtual) => soma + folhaAtual, 0)
-    caixa(grupo, aluminio, -largura / 2, largura / 2, 0, altura, -0.06, 0.05, false)
-    let cursor = -largura / 2
-    for (const folhaAtual of folhas) {
-      // Uma em cada quatro folhas tem a cortina fechada, como na foto
-      const material = sorte() < 0.26 ? cortina : sorte() < 0.5 ? vidroEscuro : vidro
-      caixa(grupo, material, cursor + 0.05, cursor + folhaAtual - 0.05, 0.06, altura - 0.06, 0.03, 0.07, false)
-      cursor += folhaAtual
+  /** O reboco não traz textura do Blender: o grão é projetado pelo lado para onde cada face olha, 4 m por repetição. */
+  function projetarReboco(geometria: THREE.BufferGeometry) {
+    const { position, normal } = geometria.attributes
+    const uv = new Float32Array(position.count * 2)
+    for (let i = 0; i < position.count; i++) {
+      const [nx, ny, nz] = [Math.abs(normal.getX(i)), Math.abs(normal.getY(i)), Math.abs(normal.getZ(i))]
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)]
+      const [u, v] = ny >= nx && ny >= nz ? [x, z] : nx >= nz ? [z, y] : [x, y]
+      uv[i * 2] = u / 4
+      uv[i * 2 + 1] = v / 4
     }
-    grupo.position.set(x, y, z)
-    grupo.rotation.y = giro
-    pai.add(grupo)
+    geometria.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   }
 
-  // A copa não é uma bola lisa: cada ponto é empurrado um pouco para dentro ou para fora
-  const copa = new THREE.IcosahedronGeometry(1, 3)
-  {
-    const pontos = copa.attributes.position
-    const ponto = new THREE.Vector3()
-    for (let i = 0; i < pontos.count; i++) {
-      ponto.fromBufferAttribute(pontos, i)
-      const relevo = 1 + 0.13 * Math.sin(ponto.x * 7.1 + ponto.y * 3.3) * Math.cos(ponto.z * 6.3 - ponto.y * 4.7) + 0.06 * Math.sin(ponto.y * 13 + ponto.x * 11)
-      ponto.multiplyScalar(relevo)
-      pontos.setXYZ(i, ponto.x, ponto.y, ponto.z)
+  function montar(modelo: THREE.Group) {
+    if (destruido) return
+    for (const [nome, geometria] of juntarPorMaterial(modelo)) {
+      if (nome === 'reboco') projetarReboco(geometria)
+      const malha = new THREE.Mesh(geometria, materiais[nome] ?? materiais.rebocoSombra)
+      malha.castShadow = !semSombra.has(nome)
+      malha.receiveShadow = true
+      cena.add(malha)
+      descartaveis.push(geometria)
     }
-    copa.computeVertexNormals()
-  }
-  descartaveis.push(copa)
-
-  /** Um quarto do bloco: o módulo da foto, do eixo do prédio até a ponta direita. */
-  function ponta(): THREE.Group {
-    const grupo = new THREE.Group()
-    const frente = FUNDO / 2
-    const face = frente + AVANCO
-
-    // Corpo avançado e pilar da ponta, do chão até acima da cobertura
-    caixa(grupo, reboco, 5, 8.3, 0, ALTURA + 0.45, frente - 0.1, face)
-    caixa(grupo, reboco, 11.4, 12, 0, ALTURA + 0.45, frente - 0.1, face)
-    caixa(grupo, zinco, 4.85, 8.45, ALTURA + 0.45, ALTURA + 0.63, frente - 0.1, face + 0.2)
-    caixa(grupo, zinco, 11.25, 12.15, ALTURA + 0.45, ALTURA + 0.63, frente - 0.1, face + 0.2)
-    // Térreo: painel de madeira no corpo avançado e soco de pedra
-    caixa(grupo, madeira, 5.25, 8.05, 0.5, TERREO - 0.5, face, face + 0.05)
-    caixa(grupo, pedra, 0, 12.02, 0, 0.5, frente, face + 0.04)
-
-    for (let andar = 0; andar < ANDARES; andar++) {
-      const piso = TERREO + andar * PE_DIREITO
-      // Plano recuado: uma janela de duas folhas
-      janela(grupo, 2.6, piso + 0.95, frente, [1.05, 0.65], 1.5)
-      // Corpo avançado: a janela larga de três folhas e o vidro de canto, que vira para a sacada
-      janela(grupo, 6.65, piso + 0.9, face, [0.6, 1.15, 0.9], 1.6)
-      janela(grupo, 8.3, piso + 0.12, frente + 0.62, [1], 2.3, Math.PI / 2)
-      // Fundo do recuo: porta de vidro e janela alta
-      janela(grupo, 9.35, piso + 0.12, frente, [0.75, 0.75], 2.2)
-      janela(grupo, 10.65, piso + 1.35, frente, [0.9], 0.8)
-      // Sacada em balanço: laje, reforço por baixo, mureta cega e corrimão
-      caixa(grupo, reboco, 8, 12.05, piso - 0.18, piso, frente, face + 0.8)
-      caixa(grupo, rebocoSombra, 8.1, 11.95, piso - 0.42, piso - 0.18, frente, face + 0.35)
-      caixa(grupo, reboco, 8, 12.05, piso - 0.3, piso + 0.85, face + 0.68, face + 0.8)
-      caixa(grupo, reboco, 8, 8.12, piso - 0.3, piso + 0.85, face, face + 0.8)
-      caixa(grupo, reboco, 11.93, 12.05, piso - 0.3, piso + 0.85, face, face + 0.8)
-      caixa(grupo, aluminio, 8, 12.05, piso + 1.0, piso + 1.04, face + 0.72, face + 0.76, false)
-      for (const poste of [8.06, 9.4, 10.7, 11.99]) caixa(grupo, aluminio, poste - 0.015, poste + 0.015, piso + 0.85, piso + 1.0, face + 0.725, face + 0.755, false)
-      // Vasos na mureta, em alguns andares
-      for (const x of [8.5, 10.1, 11.5]) {
-        if (sorte() < 0.45) {
-          caixa(grupo, vaso, x - 0.14, x + 0.14, piso + 0.85, piso + 1.05, face + 0.62, face + 0.86)
-          const planta = new THREE.Mesh(copa, sorte() < 0.5 ? folha : folhaClara)
-          planta.scale.set(0.22, 0.2, 0.2)
-          planta.position.set(x, piso + 1.18, face + 0.74)
-          planta.castShadow = true
-          grupo.add(planta)
-        }
-      }
-    }
-    return grupo
+    // Prepara os materiais antes do primeiro quadro, para a maquete não engasgar ao aparecer
+    renderizador.compile(cena, camera)
+    pronto = true
   }
 
-  // ---------- O bloco ----------
-  const predio = new THREE.Group()
-  caixa(predio, reboco, -LARGURA / 2, LARGURA / 2, 0, ALTURA, -FUNDO / 2, FUNDO / 2)
-  // Capa de zinco, com beiral curto, e a casa de máquinas
-  caixa(predio, zinco, -LARGURA / 2 - 0.25, LARGURA / 2 + 0.25, ALTURA, ALTURA + 0.2, -FUNDO / 2 - 0.25, FUNDO / 2 + 0.25)
-  caixa(predio, rebocoSombra, -3, 3, ALTURA + 0.2, ALTURA + 2.4, -2.2, 2.2)
-  caixa(predio, zinco, -3.15, 3.15, ALTURA + 2.4, ALTURA + 2.55, -2.35, 2.35)
-
-  // As quatro pontas: a da foto, a espelhada e as duas dos fundos
-  for (const [espelho, giro] of [[1, 0], [-1, 0], [1, Math.PI], [-1, Math.PI]] as const) {
-    const quarto = ponta()
-    quarto.scale.x = espelho
-    quarto.rotation.y = giro
-    predio.add(quarto)
-  }
-
-  // Laterais: duas janelas por andar
-  for (let andar = 0; andar < ANDARES; andar++) {
-    const piso = TERREO + andar * PE_DIREITO
-    for (const lado of [1, -1]) {
-      for (const z of [-3, 3]) janela(predio, (lado * LARGURA) / 2, piso + 0.95, z, [1.05, 0.65], 1.5, (lado * Math.PI) / 2)
-    }
-  }
-
-  // Portaria: pano de vidro e marquise, na frente e nos fundos
-  for (const lado of [1, -1]) {
-    const z = (lado * FUNDO) / 2
-    caixa(predio, vidroEscuro, -3, 3, 0.5, 2.9, z - 0.04 * lado, z + 0.06 * lado, false)
-    for (const x of [-3, -1, 1, 3]) caixa(predio, aluminio, x - 0.04, x + 0.04, 0.5, 2.9, z, z + 0.1 * lado, false)
-    caixa(predio, zinco, -3.6, 3.6, 2.9, 3.08, Math.min(z, z + 2.2 * lado), Math.max(z, z + 2.2 * lado))
-  }
-  cena.add(predio)
-
-  // ---------- A maquete em volta ----------
-  const terreno = new THREE.Group()
-  const disco = new THREE.Mesh(new THREE.CylinderGeometry(31, 31, 1.4, 96), [baseDaMaquete, grama, baseDaMaquete])
-  disco.position.y = -0.7
-  disco.receiveShadow = true
-  terreno.add(disco)
-  descartaveis.push(disco.geometry)
-  for (const lado of [1, -1]) {
-    caixa(terreno, calcada, -27, 27, 0, 0.06, lado === 1 ? 12.2 : -14.6, lado === 1 ? 14.6 : -12.2, false)
-    caixa(terreno, calcada, -1.7, 1.7, 0, 0.06, lado === 1 ? 6 : -12.2, lado === 1 ? 12.2 : -6, false)
-    // Cercas vivas ao lado da entrada
-    for (const x of [-9, 9]) caixa(terreno, folha, x - 5.5, x + 5.5, 0, 0.7, lado * 10.4 - 0.4, lado * 10.4 + 0.4)
-  }
-
-  function arvore(x: number, z: number, porte: number) {
-    const grupo = new THREE.Group()
-    const caule = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * porte, 0.28 * porte, 3.2 * porte, 8), tronco)
-    caule.position.y = 1.6 * porte
-    caule.castShadow = true
-    grupo.add(caule)
-    descartaveis.push(caule.geometry)
-    // A copa é um punhado de bolas de tamanhos diferentes, como a árvore da frente na foto
-    for (let i = 0; i < 16; i++) {
-      const bola = new THREE.Mesh(copa, i % 3 === 0 ? folhaClara : i % 3 === 1 ? folha : folhaEscura)
-      const raio = (0.7 + sorte() * 0.8) * porte
-      bola.scale.set(raio, raio * 0.8, raio)
-      bola.rotation.set(sorte() * 6, sorte() * 6, sorte() * 6)
-      bola.position.set((sorte() - 0.5) * 3.4 * porte, (3.2 + sorte() * 2.8) * porte, (sorte() - 0.5) * 3.4 * porte)
-      bola.castShadow = true
-      grupo.add(bola)
-    }
-    grupo.position.set(x, 0, z)
-    terreno.add(grupo)
-  }
-  arvore(-19, 11, 1.25)
-  arvore(20, 9.5, 1)
-  arvore(-22, -8, 1.1)
-  arvore(18.5, -11, 1.3)
-  arvore(-24, 1.5, 0.9)
-  arvore(24.5, -1, 0.95)
-  cena.add(terreno)
+  // O arquivo só é pedido quando a maquete está para entrar na tela
+  const observadorDeChegada = new IntersectionObserver(
+    (entradas) => {
+      if (!entradas.some((entrada) => entrada.isIntersecting)) return
+      observadorDeChegada.disconnect()
+      carregarModelo('predio').then(montar, () => {
+        if (!destruido) aoFalhar?.()
+      })
+    },
+    { rootMargin: '100% 0px' },
+  )
+  observadorDeChegada.observe(canvas)
 
   // ---------- Luz ----------
   const ceu = new THREE.HemisphereLight(0xdcebf7, 0x6f7f62, 0.9)
@@ -542,8 +430,11 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
     materialDoVolume.opacity += (opacidadeAlvo * pulso - materialDoVolume.opacity) * 0.15
     materialDoContorno.opacity += (opacidadeAlvo - materialDoContorno.opacity) * 0.15
     marca.visible = materialDoContorno.opacity > 0.01
-    renderizador.render(cena, camera)
-    if (!canvas.dataset.pronta) canvas.dataset.pronta = 'sim'
+    // Enquanto o modelo não chega não há o que mostrar: a tela continua transparente
+    if (pronto) {
+      renderizador.render(cena, camera)
+      if (!canvas.dataset.pronta) canvas.dataset.pronta = 'sim'
+    }
     quadro = requestAnimationFrame(desenhar)
   }
   quadro = requestAnimationFrame(desenhar)
@@ -560,6 +451,8 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
     sol.color.copy(corDaBeira).lerp(corDoMeioDia, Math.min(1, altura * 1.4))
     sol.intensity = 1.6 + altura * 1.9
     ceu.intensity = 0.55 + altura * 0.45
+    // Postes, arandelas e a marquise acendem com o sol baixo
+    luzDosPostes.emissiveIntensity = THREE.MathUtils.lerp(2.4, 0.25, Math.min(1, altura * 1.6))
   }
   definirHora(9)
 
@@ -581,7 +474,9 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
   }
 
   function destruir() {
+    destruido = true
     cancelAnimationFrame(quadro)
+    observadorDeChegada.disconnect()
     observadorDeTamanho.disconnect()
     observadorDeTela.disconnect()
     canvas.removeEventListener('pointerdown', aoApertar)
@@ -590,16 +485,11 @@ export function criarPredio(canvas: HTMLCanvasElement, menosMovimento: boolean, 
     controles.removeEventListener('start', aoComecar)
     controles.removeEventListener('end', aoSoltar)
     controles.dispose()
+    reboco.bumpMap?.dispose()
+    ;(materiais.grama as THREE.MeshStandardMaterial).map?.dispose()
     for (const item of descartaveis) item.dispose()
-    cena.traverse((objeto) => {
-      const material = (objeto as THREE.Mesh).material
-      for (const m of Array.isArray(material) ? material : material ? [material] : []) {
-        const comTextura = m as THREE.MeshStandardMaterial
-        comTextura.bumpMap?.dispose()
-        comTextura.map?.dispose()
-        m.dispose()
-      }
-    })
+    materialDoVolume.dispose()
+    materialDoContorno.dispose()
     cena.environment?.dispose()
     renderizador.dispose()
   }
